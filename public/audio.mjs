@@ -3,7 +3,7 @@ const mute = document.getElementById('mute')
 const music = document.getElementById('music')
 const effects = document.getElementById('effects')
 const cache = new Map()
-let context, master, musicBus, effectsBus, current, track
+let context, master, musicBus, effectsBus, current, track, loop
 
 try {
   const saved = JSON.parse(localStorage.getItem('rpg.audio'))
@@ -88,11 +88,24 @@ async function switchTrack() {
 }
 
 export function selectAudio(data) {
+  setLoopEffect()
   current = data
   switchTrack()
 }
 
-export async function play(key) {
+// Hold one effects-bus source across dialogue beats. A scene change also
+// invalidates pending decodes, including a reload of the same map.
+export function setLoopEffect(key) {
+  if (loop?.key === key) return
+  loop?.source?.stop()
+  loop = undefined
+  if (key && context && !document.hidden) {
+    loop = { key }
+    play(key, loop)
+  }
+}
+
+export async function play(key, repeat) {
   const custom = current?.resources?.[key]
   if (
     !context ||
@@ -103,8 +116,12 @@ export async function play(key) {
     return
   const island = current
   const buffer = await decode(custom?.file || key + '.wav')
-  if (!buffer || current !== island || document.hidden) return
+  if (!buffer || current !== island || (repeat ? repeat !== loop : document.hidden)) return
   const source = context.createBufferSource()
+  if (repeat) {
+    repeat.source = source
+    source.loop = true
+  }
   source.buffer = buffer
   source.connect(effectsBus)
   source.start()

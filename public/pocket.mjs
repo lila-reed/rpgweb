@@ -1,4 +1,4 @@
-import { inventoryEntries, countdownText, portraitFor, signLines } from '/rpgview/menu.mjs'
+import { inventoryEntries, countdownText, portraitFor, signLines, taskJournal } from '/rpgview/menu.mjs'
 
 import { translate } from '/rpgview/packages.mjs'
 const get = (id) => document.getElementById(id)
@@ -14,10 +14,12 @@ function close() {
 }
 pocket.oncancel = (e) => {
   e.preventDefault()
+  if (pocket.classList.contains('required')) return
   close()
 }
 get('put-away').onclick = close
 pocket.addEventListener('keydown', (e) => {
+  if (pocket.classList.contains('required')) return
   if (e.code === 'KeyF' && pocket.classList.contains('feedback')) return
   if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) {
     e.preventDefault()
@@ -159,6 +161,58 @@ export function paintPortrait(node, pack, line) {
   node.dataset.face = line.face || 'calm'
 }
 
+export function showParty({ pack, campaign }, locale) {
+  const t = (k) => translate(pack.data, locale, k)
+  const party = pack.data.party
+  open('party', '队员状态')
+  display.append(element('h1', '队员状态'))
+  for (const member of party.members) {
+    const row = element('article', '')
+    const face = element('span', '')
+    paintPortrait(face, pack, { speaker: member.name, face: member.face })
+    const stats = element('div', '')
+    stats.append(element('h2', t(member.name)))
+    const values = campaign.world.party?.[member.name] ?? member.values
+    party.labels.forEach((name, i) => {
+      const label = element('label', t(name))
+      const meter = element('progress', '')
+      meter.max = 100
+      meter.value = values[i]
+      label.append(meter, element('b', values[i] + ' / 100'))
+      stats.append(label)
+    })
+    stats.append(element('small', t(member.note)))
+    row.append(face, stats)
+    display.append(row)
+  }
+}
+
+export function showTasks({ pack, campaign, task }, locale) {
+  open('journal', '任务记录')
+  display.append(element('h1', '任务记录'))
+  const list = element('div', '')
+  list.tabIndex = 0
+  if (!task.done) {
+    const current = element('article', '')
+    current.setAttribute('aria-current', 'step')
+    current.append(element('small', '当前目标'), element('h3', task.title), element('p', task.detail))
+    if (task.hint) current.append(element('small', task.hint))
+    list.append(current)
+  }
+  const groups = taskJournal(pack.data, campaign.world, locale)
+  if (!groups.length) list.append(element('p', '暂无已完成的任务。'))
+  for (const group of groups) {
+    list.append(element('h2', group.title))
+    for (const step of group.steps) {
+      const row = element('article', '')
+      row.append(element('h3', '✓　' + step.title), element('p', step.detail))
+      list.append(row)
+    }
+  }
+  display.append(list)
+  list.focus()
+}
+
 export function showLog({ pack, campaign }, locale) {
   open('log', '对话记录')
   const t = (k) => translate(pack.data, locale, k)
@@ -191,7 +245,7 @@ export function showLog({ pack, campaign }, locale) {
 }
 
 // A mod supplies plain question, choice, input or status data. Only the mod grades answers.
-export function showActivity(campaign) {
+export function showActivity(campaign, urls) {
   const cue = campaign.currentCue()
   let timer,
     finished = false
@@ -206,6 +260,11 @@ export function showActivity(campaign) {
   function shortcuts(e) {
     if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault()
     if (e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return
+    if (pocket.classList.contains('timing') && ['KeyF', 'Space', 'Enter'].includes(e.code)) {
+      e.preventDefault()
+      display.querySelector('button').click()
+      return
+    }
     if (pocket.classList.contains('feedback')) {
       if (['KeyF', 'Space', 'Enter'].includes(e.code)) {
         e.preventDefault()
@@ -220,6 +279,7 @@ export function showActivity(campaign) {
     clearInterval(timer)
     const m = campaign.activity()
     pocket.className = 'activity ' + m.kind
+    pocket.classList.toggle('required', !!m.required)
     pocket.setAttribute('aria-label', m.title)
     const top = element('header', m.title)
     display.replaceChildren(top)
@@ -233,6 +293,43 @@ export function showActivity(campaign) {
       display.append(strip)
     }
     if (m.body) display.append(element('h2', m.body))
+    if (m.kind === 'search') {
+      const field = element('div', '')
+      field.className = 'scene-search'
+      const image = element('img', '')
+      image.src = urls[m.image]
+      image.alt = m.title
+      image.draggable = false
+      field.append(image)
+      for (const [i, point] of m.spots.entries()) {
+        const spot = element('button', '')
+        spot.setAttribute('aria-label', '观察位置 ' + (i + 1))
+        spot.style.left = point.x + '%'
+        spot.style.top = point.y + '%'
+        spot.disabled = m.found.includes(i)
+        spot.onclick = () => answer(i)
+        field.append(spot)
+      }
+      const help = element('button', '提示')
+      help.onclick = () => field.classList.toggle('reveal')
+      top.append(element('span', m.found.length + ' / ' + m.spots.length), help)
+      display.append(field)
+    }
+    if (m.kind === 'timing') {
+      const track = element('div', '')
+      track.className = 'gauge'
+      const zone = element('span', '')
+      zone.style.width = m.width * 100 + '%'
+      const needle = element('i', '')
+      track.append(zone, needle)
+      const strike = element('button', m.action)
+      display.append(track, strike)
+      const motion = needle.animate([{ left: '0%' }, { left: '100%' }], {
+        duration: m.duration, iterations: Infinity, direction: 'alternate',
+      })
+      strike.onclick = () => answer(motion.effect.getComputedTiming().progress ?? 0)
+      strike.focus({ preventScroll: true })
+    }
     if (m.kind === 'feedback') {
       const mark = element('strong', m.correct ? '✓  回答正确' : '✗  回答错误')
       mark.className = m.correct ? 'right' : 'wrong'

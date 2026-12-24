@@ -44,7 +44,7 @@
             <path fill="currentColor" d="M0 1h2v1h1v1h2V2h1V1h2v2H7v1H6v1H5v1H3V5H2V4H1V3H0z" />
           </svg>
         </button>
-        <button id="mission" class="frame" title="查看任务">
+        <button id="mission" class="frame" title="查看任务记录" aria-haspopup="dialog">
           <img width="27" height="27" alt="" src="/star.svg" />
           <span id="task-chapter"></span>
         </button>
@@ -102,6 +102,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 3h2v2h1v1h4V5h1V3h2v1h2v1h2v1h2v5h-2v1h-3v10H6V12H3v-1H1V6h2V5h2V4h2z"/>
               <path fill="#765339" d="M7 4h2v2h2v1h2V6h2V4h2v3h-2v1h-2v2h-2V8H9V7H7zm1 14h8v2H8z"/>
+            </svg>
+          </button>
+          <button class="frame square" id="party" title="队员状态" aria-label="队员状态" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 2h6v2h2v6h-2v2H9v-2H7V4h2zM7 14h10v2h2v6H5v-6h2z"/>
+              <path fill="#7ce5da" d="M1 6h4v6H1zm0 8h4v2H3v4H0v-5h1zm18-8h4v6h-4zm0 8h4v1h1v5h-3v-4h-2z"/>
             </svg>
           </button>
           <button class="frame square" id="log" title="对话记录" aria-label="对话记录" aria-haspopup="dialog">

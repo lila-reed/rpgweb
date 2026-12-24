@@ -1,7 +1,7 @@
 import { actorPreview, drawSprite } from './sprites.mjs'
-import { pocket, showBag, showPhone, showLog, paintPortrait, showActivity } from './pocket.mjs'
+import { pocket, showBag, showPhone, showLog, showTasks, showParty, paintPortrait, showActivity } from './pocket.mjs'
 import { renderer } from './canvas.mjs'
-import { play, selectAudio } from './audio.mjs'
+import { play, selectAudio, setLoopEffect } from './audio.mjs'
 import { content, json, image } from './content.mjs'
 import { createView } from '/rpgview/index.mjs'
 import { mapData, translate } from '/rpgview/packages.mjs'
@@ -36,6 +36,11 @@ function clearInput() {
   keys.clear()
   cursor = null
   active?.view.cancel()
+}
+
+// Retain the sprint modifier when switching from steering to a click route.
+function releaseDirections() {
+  for (const key of keys) if (key in mappings) keys.delete(key)
 }
 
 function notify(text, delay = 2100) {
@@ -332,6 +337,10 @@ $('log').onclick = () => {
   showLog(active, lang)
 }
 $('save').onclick = () => slots(true)
+$('party').onclick = () => {
+  clearInput()
+  showParty(active, lang)
+}
 $('bag').onclick = () => {
   clearInput()
   showBag(active, lang)
@@ -480,7 +489,11 @@ function showObjective(task) {
     ['选择旅程', () => islands()],
   ])
 }
-$('mission').onclick = $('current').onclick = () => showObjective(active.task)
+$('mission').onclick = () => {
+  clearInput()
+  showTasks(active, lang)
+}
+$('current').onclick = () => showObjective(active.task)
 
 function renderHistory(task) {
   const history = task.history ?? []
@@ -526,7 +539,7 @@ function renderTargets(targets) {
       button.innerHTML = '<span><kbd></kbd><b></b></span><i></i>'
       button.onclick = () => {
         if (!active || active.campaign.currentCue() || busy) return
-        keys.clear()
+        releaseDirections()
         active.view.navigate(button.dataset.id)
       }
       layer.append(button)
@@ -586,7 +599,7 @@ function direct(now) {
       if (cue.flags?.quiet !== undefined) selectSceneAudio()
       if (cue.sound) play(cue.sound)
       if (cue.device === 'phone') showPhone(active.campaign, advanceStory)
-      if (cue.device === 'activity') showActivity(active.campaign)
+      if (cue.device === 'activity') showActivity(active.campaign, active.pack.urls)
       const t = (s) => translate(active.pack.data, lang, s)
       $('scene-place').textContent = t(cue.kicker || active.data.chapter || active.data.title)
       $('speaker').textContent = t(cue.speaker)
@@ -691,7 +704,7 @@ canvas.onclick = (e) => {
   if (!active || busy || panel.open || wardrobe.open) return
   const cue = active.campaign.currentCue()
   if (cue && !cue.allowMove) return nextLine()
-  keys.clear()
+  releaseDirections()
   active.view.click(active.screen.toWorld({ x: e.clientX, y: e.clientY }), active.screen.opaque)
 }
 
@@ -746,13 +759,17 @@ function tick(now) {
       // Hide the next objective before this same frame reaches the player.
       if (active.campaign.currentCue() !== active.cue) direct(now)
       active.lastFrame = scene
+      setLoopEffect(scene.loopEffect)
       renderTargets(screen.draw(scene, now, zoom))
       const { task, prompt } = scene
+      const party = active.pack.data.party
+      $('party').hidden = !party || !!(party.unlockFlag && !active.campaign.world.flags[party.unlockFlag])
       if ($('phone').hidden === active.campaign.phoneUnlocked)
         $('phone').hidden = !active.campaign.phoneUnlocked
       active.task = task
       active.near = scene.near
-      $('mission').hidden = $('tasks').hidden = !!task.hidden
+      $('mission').hidden = !!task.hidden && !task.done
+      $('tasks').hidden = !!task.hidden
       const chapter = task.chapter || '任务目标'
       if ($('task-chapter').textContent !== chapter) $('task-chapter').textContent = chapter
       if (task.hidden) {

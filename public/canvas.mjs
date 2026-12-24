@@ -117,6 +117,73 @@ export function renderer(canvas, atlas, sky, map) {
     ctx.restore()
   }
 
+  function reaction({ x, y, symbol, fraction: t }) {
+    // Keep the tip by the hair and the glyph legible even on a fitted map.
+    const size = Math.max(0.86, Math.min(1.45, scale))
+    const enter = Math.min(1, t / 0.13)
+    const exit = Math.min(1, (1 - t) / 0.17)
+    const pop = 1 - (1 - enter) ** 3 + 0.12 * Math.sin(enter * Math.PI)
+    ctx.save()
+    ctx.translate(x, y - (5 + 2 * Math.sin(t * Math.PI * 2)) / scale)
+    ctx.scale((size * pop) / scale, (size * pop) / scale)
+    ctx.globalAlpha = Math.min(enter, exit)
+    ctx.translate(3, -24 - (1 - exit) * 6)
+    ctx.lineJoin = ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-6, 16)
+    ctx.bezierCurveTo(-28, 12, -25, -18, 0, -18)
+    ctx.bezierCurveTo(26, -18, 27, 13, 3, 16)
+    ctx.lineTo(-4, 22)
+    ctx.closePath()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#271f39'
+    ctx.fillStyle = '#fff9e8'
+    ctx.shadowColor = '#0b102883'
+    ctx.shadowBlur = 4
+    ctx.shadowOffsetY = 3
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.stroke()
+    if (symbol === '💦') {
+      ctx.rotate(0.35)
+      for (const [dx, dy, r] of [[-5, 2, 1], [6, -4, 0.65]]) {
+        ctx.save()
+        ctx.translate(dx, dy + Math.sin(t * Math.PI * 3 + r) * 2)
+        ctx.scale(r, r)
+        ctx.beginPath()
+        ctx.moveTo(0, -10)
+        ctx.bezierCurveTo(2, -4, 10, 1, 4, 7)
+        ctx.bezierCurveTo(-3, 13, -11, 5, 0, -10)
+        ctx.fillStyle = '#44b9ea'
+        ctx.fill()
+        ctx.strokeStyle = '#25598c'
+        ctx.lineWidth = 1.6
+        ctx.stroke()
+        ctx.fillStyle = 'white'
+        ctx.beginPath()
+        ctx.arc(-2, 3, 1.6, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+    } else if (symbol === '…') {
+      ctx.fillStyle = '#454161'
+      for (const i of [-1, 0, 1]) {
+        ctx.beginPath()
+        ctx.arc(i * 8, -Math.max(0, Math.sin(t * 10 - i)) * 3, 2.4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    } else {
+      const mark = symbol === '❗' ? '!' : symbol === '❓' ? '?' : symbol
+      ctx.rotate(mark === '?' ? -0.14 : 0.07)
+      ctx.fillStyle = mark === '!' ? '#ce3544' : '#403964'
+      ctx.font = '900 28px Arial, "Segoe UI Emoji", sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(mark, 0, 0, 29)
+    }
+    ctx.restore()
+  }
+
   function atmosphere({ x, y, lighting, effect, fraction, display }, w, h, dpr) {
     ctx.save()
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -230,6 +297,9 @@ export function renderer(canvas, atlas, sky, map) {
       switch (c.op) {
         case 'atmosphere':
           atmosphere(c, w, h, dpr)
+          break
+        case 'reaction':
+          if (!title) reaction(c)
           break
         case 'cell':
         case 'portal':

@@ -1066,6 +1066,8 @@ button:disabled {
   background: #c3b7bf77;
 }
 .phone time {
+  user-select: none;
+  cursor: default;
   font:
     500 min(45px, 11vw, 6dvh) Consolas,
     monospace;
@@ -1239,12 +1241,14 @@ button:disabled {
   letter-spacing: 0.06em;
   min-height: clamp(35px, 5.6vh, 53px);
 }
+#pocket.journal,
 #pocket.log {
   width: min(680px, 94vw);
   padding: 24px;
   color: #f6ebda;
   background: linear-gradient(140deg, #202f4b, #10192f);
 }
+.journal #display > div,
 .log #display > div {
   overflow-y: auto;
   max-height: 65dvh;
@@ -1252,6 +1256,7 @@ button:disabled {
   scrollbar-width: thin;
   outline: none;
 }
+.journal h2,
 .log h2 {
   position: sticky;
   top: 0;
@@ -1261,6 +1266,38 @@ button:disabled {
   color: #c2d0eb;
   font-size: 14px;
   letter-spacing: 0.16em;
+}
+.journal h1 {
+  font-size: 22px;
+  margin: 0 0 16px;
+}
+.journal article {
+  padding: 14px 16px;
+  border-bottom: 1px solid #9bb9e02e;
+  text-align: left;
+}
+.journal article[aria-current] {
+  background: #31415a;
+  border-left: 3px solid #ffc670;
+  border-radius: 5px;
+}
+.journal h3 {
+  margin: 0;
+  color: #9ce1cf;
+  font-size: 16px;
+}
+.journal [aria-current] h3 {
+  color: #ffda93;
+  margin-top: 5px;
+}
+.journal p {
+  margin: 6px 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #e1e8f5;
+}
+.journal small {
+  color: #c2d0eb;
 }
 .log article {
   display: flex;
@@ -1449,4 +1486,146 @@ button:disabled {
 }
 .activity.board #display button:focus-visible {
   outline-color: #ffce81;
+}
+
+/* Party status and in-scene interactions */
+#pocket.party,
+#pocket.activity.search,
+#pocket.activity.timing {
+  width: min(550px, 95vw);
+  padding: clamp(15px, 3vw, 24px);
+  background: linear-gradient(150deg, #253857, #0c152b);
+  box-shadow: 0 10px 60px #070a21aa;
+  border: 1px solid #e1bc76;
+  border-radius: 12px;
+  color: #fff4dc;
+  text-align: center;
+}
+.party h2 {
+  margin: 0 0 7px;
+  font-size: 18px;
+  color: #ffda91;
+}
+.party article {
+  display: grid;
+  grid-template-columns: min(25vw, 112px) 1fr;
+  gap: clamp(10px, 3vw, 22px);
+  align-items: center;
+  text-align: left;
+  padding: 15px 0;
+  border-top: 1px solid #91a5ce4a;
+}
+.party article > span {
+  border-radius: 12px;
+  background-color: #162038;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.party label {
+  display: grid;
+  grid-template-columns: auto 1fr 63px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #eaf0ff;
+  line-height: 1.7;
+}
+.party progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #fb8277;
+}
+.party label:nth-of-type(2) progress { accent-color: #67dbc0 }
+.party label:nth-of-type(3) progress { accent-color: #89acff }
+.party b { font: 13px monospace; text-align: right }
+.party small, .activity.required small {
+  display: block;
+  font-size: 13px;
+  color: #afc3da;
+  margin-top: 8px;
+}
+.required #put-away { display: none }
+#pocket.activity.search { width: min(96vw, 125dvh, 1280px) }
+.required header {
+  text-align: left;
+  padding: 0;
+  border: 0;
+  color: #ffd88d;
+  font: bold 17px 'Microsoft YaHei', sans-serif;
+  margin-bottom: 6px;
+}
+.required h2 {
+  margin: 8px 0 12px;
+  font: 16px/1.5 'Microsoft YaHei', sans-serif;
+}
+.search header { display: flex; align-items: center; gap: 14px }
+.search header span { font: 16px monospace; margin-left: auto }
+.activity.search #display header button {
+  padding: 6px 13px;
+  background: #314968;
+  font-size: 14px;
+}
+.scene-search { position: relative; cursor: crosshair }
+.scene-search img {
+  display: block;
+  width: 100%;
+  user-select: none;
+  border-radius: 6px;
+}
+.activity.search #display .scene-search button {
+  position: absolute;
+  translate: -50% -50%;
+  width: 11%;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: crosshair;
+  box-shadow: none;
+  border: none;
+}
+.activity.search #display .scene-search button:focus-visible,
+.activity.search #display .scene-search.reveal button {
+  outline: 2px dashed #ffe9ab;
+}
+.activity.search #display .scene-search button:disabled {
+  outline: 2px solid #88f9ec;
+  background: #41ead918;
+  opacity: 1;
+}
+#pocket.activity.timing { margin: auto auto 3vh }
+#pocket.timing::backdrop {
+  background: linear-gradient(transparent 50%, #020713ad);
+  backdrop-filter: none;
+}
+.gauge {
+  margin: 18px 6px;
+  height: 18px;
+  border-radius: 12px;
+  background: #090f20;
+  box-shadow: 0 0 0 1px #8795b7;
+  position: relative;
+}
+.gauge span {
+  height: 100%;
+  margin: auto;
+  display: block;
+  background: #fcb74e;
+  border-radius: inherit;
+}
+.gauge i {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 6px;
+  translate: -50% 0;
+  border-radius: 4px;
+  background: white;
+  box-shadow: 0 0 8px 3px #ff4151;
+}
+.activity.timing #display button {
+  background: #a63147;
+  border: 1px solid #ff926c;
+  min-width: 48%;
+  border-radius: 6px;
 }
