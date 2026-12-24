@@ -1,0 +1,342 @@
+import { inventoryEntries, countdownText, portraitFor, signLines } from '/rpgview/menu.mjs'
+
+import { translate } from '/rpgview/packages.mjs'
+const get = (id) => document.getElementById(id)
+export const pocket = get('pocket')
+const display = get('display')
+let release
+function close() {
+  if (!pocket.open) return
+  // The native close event can be deferred until the tab becomes visible again.
+  release?.()
+  release = null
+  pocket.close()
+}
+pocket.oncancel = (e) => {
+  e.preventDefault()
+  close()
+}
+get('put-away').onclick = close
+pocket.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyF' && pocket.classList.contains('feedback')) return
+  if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) {
+    e.preventDefault()
+    e.stopPropagation()
+    close()
+  }
+})
+function open(kind, title, done) {
+  pocket.className = kind
+  pocket.setAttribute('aria-label', title)
+  display.replaceChildren()
+  pocket.onclose = () => {
+    pocket.onclose = null
+    done?.()
+  }
+  pocket.showModal()
+}
+function element(tag, text) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  return node
+}
+function icon(pack, key) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 112
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  const f = pack.atlas[key]
+  if (!f) {
+    ctx.fillStyle = '#efc67a'
+    ctx.font = '42px serif'
+    ctx.fillText('◆', 34, 78)
+    return canvas
+  }
+  const scale = Math.min(1, 112 / f.width, 128 / f.height)
+  const w = Math.round(f.width * scale),
+    h = Math.round(f.height * scale)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(
+    pack.sprites,
+    f.x,
+    f.y,
+    f.width,
+    f.height,
+    Math.floor((112 - w) / 2),
+    Math.floor((128 - h) / 2),
+    w,
+    h,
+  )
+  return canvas
+}
+export function showBag({ pack, campaign, data }, locale) {
+  open('bag', '背包')
+  const entries = inventoryEntries(pack.data, campaign.world, locale)
+  const title = element('h1', (data.player.name ? data.player.name + '的' : '') + '背包')
+  display.append(title)
+  if (!entries.length) {
+    display.append(element('p', '背包里暂时没有物品。'))
+    return
+  }
+  const list = element('div', ''),
+    detail = element('article', '')
+  detail.setAttribute('aria-live', 'polite')
+  display.append(list, detail)
+  for (const item of entries) {
+    const button = element('button', '')
+    button.append(icon(pack, item.sprite), element('span', item.name), element('b', '× ' + item.count))
+    button.onclick = () => {
+      for (const other of list.children) other.setAttribute('aria-pressed', String(other === button))
+      detail.replaceChildren(
+        icon(pack, item.sprite),
+        element('small', item.category),
+        element('h2', item.name),
+        element('p', item.description),
+      )
+    }
+    list.append(button)
+  }
+  list.firstElementChild.click()
+  list.firstElementChild.focus()
+}
+
+// Screen modules receive a content node and the active page model. A module
+// can return a cleanup function for timers, gestures or subscriptions.
+const screens = {
+  off(root) {
+    root.style.background = '#030305'
+    root.setAttribute('aria-label', '屏幕熄灭')
+    return () => {
+      root.style.background = ''
+      root.removeAttribute('aria-label')
+    }
+  },
+  countdown(root, page) {
+    const clock = element('time', '')
+    clock.setAttribute('aria-label', '剩余时间')
+    root.append(clock)
+    const tick = () => {
+      const value = countdownText(page.deadline, Date.now(), page.base)
+      if (clock.textContent !== value) clock.textContent = value
+    }
+    tick()
+    const timer = setInterval(tick, 125)
+    return () => clearInterval(timer)
+  },
+}
+export function showPhone(campaign, done) {
+  const page = campaign.openPhone()
+  if (!page) return
+  const render = screens[page.type]
+  if (!Object.hasOwn(screens, page.type)) throw Error('未知手机内容 ' + page.type)
+  let cleanup
+  const visibility = () => {
+    if (document.hidden) campaign.closePhone()
+    else Object.assign(page, campaign.openPhone())
+  }
+  document.addEventListener('visibilitychange', visibility)
+  release = () => {
+    document.removeEventListener('visibilitychange', visibility)
+    if (!document.hidden) campaign.closePhone()
+    cleanup?.()
+  }
+  open('phone', '手机', done)
+  cleanup = render(display, page)
+}
+
+export function paintPortrait(node, pack, line) {
+  const face = portraitFor(pack.data, line)
+  const url = face && pack.urls[face.file]
+  node.hidden = !url
+  if (!url) return
+  node.style.backgroundImage = 'url("' + url + '")'
+  node.style.backgroundSize = face.columns * 100 + '% ' + face.rows * 100 + '%'
+  node.style.backgroundPosition =
+    (100 * face.col) / Math.max(1, face.columns - 1) +
+    '% ' +
+    (100 * face.row) / Math.max(1, face.rows - 1) +
+    '%'
+  node.dataset.face = line.face || 'calm'
+}
+
+export function showLog({ pack, campaign }, locale) {
+  open('log', '对话记录')
+  const t = (k) => translate(pack.data, locale, k)
+  const entries = campaign.world.log ?? []
+  display.append(element('h1', '对话记录'))
+  if (!entries.length) {
+    display.append(element('p', '还没有听过主线对话。'))
+    return
+  }
+  const transcript = element('div', '')
+  transcript.tabIndex = 0
+  let chapter
+  for (const line of entries) {
+    if (chapter !== line.chapter) {
+      chapter = line.chapter
+      transcript.append(element('h2', t(chapter)))
+    }
+    const item = element('article', '')
+    const face = element('span', '')
+    paintPortrait(face, pack, line)
+    const body = element('div', '')
+    body.append(element('strong', t(line.speaker)), element('p', t(line.text)))
+    if (line.translation?.[locale]) body.append(element('small', line.translation[locale]))
+    item.append(face, body)
+    transcript.append(item)
+  }
+  display.append(transcript)
+  transcript.scrollTop = transcript.scrollHeight
+  transcript.focus()
+}
+
+// A mod supplies plain question, choice, input or status data. Only the mod grades answers.
+export function showActivity(campaign) {
+  const cue = campaign.currentCue()
+  let timer,
+    finished = false
+  const answer = (value) => {
+    campaign.respond(value)
+    if (campaign.currentCue() === cue) render()
+    else {
+      finished = true
+      close()
+    }
+  }
+  function shortcuts(e) {
+    if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault()
+    if (e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.target.tagName === 'INPUT') return
+    if (pocket.classList.contains('feedback')) {
+      if (['KeyF', 'Space', 'Enter'].includes(e.code)) {
+        e.preventDefault()
+        answer('continue')
+      }
+      return
+    }
+    const index = '1234'.indexOf(e.key)
+    if (index >= 0) display.querySelectorAll('button')[index]?.click()
+  }
+  function render() {
+    clearInterval(timer)
+    const m = campaign.activity()
+    pocket.className = 'activity ' + m.kind
+    pocket.setAttribute('aria-label', m.title)
+    const top = element('header', m.title)
+    display.replaceChildren(top)
+    if (m.subtitle) display.append(element('small', m.subtitle))
+    if (m.total) {
+      const strip = element('div', '')
+      strip.className = 'ticks'
+      for (let i = 0; i < m.total; i++) strip.append(element('i', ''))
+      for (let i = 0; i <= m.index; i++)
+        strip.children[i].className = i === m.index ? 'current' : 'filled'
+      display.append(strip)
+    }
+    if (m.body) display.append(element('h2', m.body))
+    if (m.kind === 'feedback') {
+      const mark = element('strong', m.correct ? '✓  回答正确' : '✗  回答错误')
+      mark.className = m.correct ? 'right' : 'wrong'
+      const next = element('button', m.next + '　↵')
+      next.onclick = () => answer('continue')
+      display.append(
+        mark,
+        element('p', '你的答案　' + m.selected),
+        element('p', '正确答案　' + m.solution),
+        next,
+      )
+      next.focus({ preventScroll: true })
+    }
+    if (m.options) {
+      const choices = element('div', '')
+      choices.className = 'options'
+      for (const [i, text] of m.options.entries()) {
+        const button = element('button', '')
+        button.append(element('kbd', String(i + 1)), element('span', text))
+        button.onclick = () => answer(i)
+        choices.append(button)
+      }
+      display.append(choices)
+      choices.firstElementChild.focus({ preventScroll: true })
+    }
+    if (m.hint) display.append(element('small', m.hint))
+    if (m.kind === 'entry') {
+      const form = element('form', '')
+      const group = element('div', '')
+      group.className = 'digits'
+      const button = element('button', '落笔')
+      const fields = Array.from({ length: m.digits }, () => document.createElement('input'))
+      const code = () => fields.map((f) => f.value).join('')
+      const update = () => {
+        button.disabled = code().length !== fields.length
+      }
+      const focus = (i) => {
+        fields[i].focus()
+        fields[i].select()
+      }
+      const normalize = (value) => value.normalize('NFKC').replace(/\D/g, '')
+      fields.forEach((input, i) => {
+        if (i === m.separator) group.append(element('span', '∶'))
+        input.setAttribute('aria-label', '第 ' + (i + 1) + ' 位数字')
+        input.inputMode = 'numeric'
+        input.autocomplete = 'off'
+        input.maxLength = 1
+        input.pattern = '[0-9]'
+        input.required = true
+        input.onfocus = input.onclick = () => input.select()
+        input.oninput = () => {
+          input.value = normalize(input.value).slice(0, 1)
+          update()
+          if (input.value && fields[i + 1]) focus(i + 1)
+        }
+        input.onpaste = (event) => {
+          event.preventDefault()
+          const digits = normalize(event.clipboardData.getData('text')).slice(0, fields.length - i)
+          for (let j = 0; j < digits.length; j++) fields[i + j].value = digits[j]
+          update()
+          focus(Math.min(fields.length - 1, i + digits.length))
+        }
+        input.onkeydown = (event) => {
+          const back = event.key === 'Backspace' && !input.value
+          const next = i + (event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' || back ? -1 : 0)
+          if (next === i || !fields[next]) return
+          event.preventDefault()
+          if (back) fields[next].value = ''
+          update()
+          focus(next)
+        }
+        group.append(input)
+      })
+      update()
+      form.onsubmit = (event) => {
+        event.preventDefault()
+        if (!button.disabled) answer(code())
+      }
+      form.append(group, button)
+      display.append(form)
+      focus(0)
+    }
+    if (m.lines) {
+      const rows = m.lines.map(() => element('p', ''))
+      function tick() {
+        signLines(m.lines).forEach((text, i) => {
+          if (rows[i].textContent !== text) rows[i].textContent = text
+        })
+      }
+      tick()
+      timer = setInterval(tick, 150)
+      const button = element('button', '返回考场')
+      button.onclick = close
+      display.append(...rows, button)
+      button.focus()
+    }
+    pocket.scrollTop = 0
+  }
+  open('activity', '互动')
+  pocket.addEventListener('keydown', shortcuts)
+  release = () => {
+    clearInterval(timer)
+    pocket.removeEventListener('keydown', shortcuts)
+    if (!finished) campaign.respond(null)
+  }
+  render()
+}

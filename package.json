@@ -1,0 +1,25 @@
+{
+  "name": "@lilarpg/rpgweb",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./server.mjs",
+    "./packages": "./packages.mjs"
+  },
+  "files": [
+    "*.mjs",
+    "public"
+  ],
+  "lilarpg": {
+    "kind": "rpgweb"
+  },
+  "dependencies": {
+    "@lilarpg/rpgview": "^0.1.0"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

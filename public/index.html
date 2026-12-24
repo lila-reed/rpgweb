@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#192851" />
+    <title>星光镇 · Starlight Town</title>
+    <link rel="icon" href="/star.svg" />
+    <link rel="stylesheet" href="/game.css" />
+    <script type="module" src="/game.mjs"></script>
+  </head>
+  <body>
+    <canvas id="world" aria-label="游戏地图，点击地面移动，点击角色或物品互动"></canvas>
+    <section id="home" hidden>
+      <div class="mast"><div class="crest"><img src="/star.svg" width="40" alt=""></div>
+      <h2>星光镇</h2><div class="latin">STARLIGHT TOWN</div></div>
+      <div id="actions"></div><p id="warning"></p>
+    </section>
+    <div id="hud" hidden>
+      <div id="targets"></div>
+      <header>
+        <button id="travel" class="frame" title="切换旅程">
+          <svg viewBox="0 0 28 28" width="54" height="54" aria-hidden="true">
+            <path
+              fill="#896147"
+              d="M10 4h8v1h3v2h2v3h2v9h-2v3h-3v2h-3v1h-7v-1H7v-2H5v-3H3v-9h2V7h2V5h3z"
+            />
+            <path
+              fill="#ffd977"
+              d="M10 3h8v1h3v2h2v3h2v9h-2v3h-3v2h-3v1h-7v-1H7v-2H5v-3H3V9h2V6h2V4h3z"
+            />
+            <path
+              fill="#355272"
+              d="M10 5h8v1h2v2h2v2h1v7h-1v2h-2v2h-3v1h-7v-1H8v-2H6v-2H5v-7h1V8h2V6h2z"
+            />
+            <path fill="#77e2dd" d="M7 7l7 5 7-5-5 7 5 6-7-4-7 4 5-6z" />
+            <path fill="#efa746" d="M14 0l3 11 11 3-11 3-3 11-3-11-11-3 11-3z" />
+            <path fill="#ffed9c" d="M14 0v14H0l11-3zm0 28V14h14l-11 3z" />
+            <path fill="#fffad7" d="M14 10l4 4-4 4-4-4z" />
+            <path fill="#42a6b4" d="M14 12l2 2-2 2-2-2z" />
+          </svg>
+          <span><strong id="place"></strong><small id="subtitle"></small></span>
+          <svg width="16" height="12" viewBox="0 0 8 6" aria-hidden="true">
+            <path fill="currentColor" d="M0 1h2v1h1v1h2V2h1V1h2v2H7v1H6v1H5v1H3V5H2V4H1V3H0z" />
+          </svg>
+        </button>
+        <button id="mission" class="frame" title="查看任务">
+          <img width="27" height="27" alt="" src="/star.svg" />
+          <span id="task-chapter"></span>
+        </button>
+        <div id="tasks">
+          <div id="history" aria-label="已完成目标" hidden></div>
+          <button id="current" aria-current="step"><span id="objective"></span><b id="counter"></b></button>
+        </div>
+      </header>
+      <nav><button class="frame square" id="menu" title="主菜单 · 读取存档" aria-label="主菜单">☰</button>
+        <button id="mute" class="frame square" title="静音" aria-label="静音" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M1 7h4l5-5v16l-5-5H1z"/>
+            <path class="audible" d="M12 6h2v2h1v4h-1v2h-2v-2h1V8h-1zm3-3h2v2h1v2h1v6h-1v2h-1v2h-2v-2h1v-2h1V7h-1V5h-1z"/>
+            <path class="muted" d="M12 7l6 6m0-6l-6 6" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+        <button
+          id="zoom"
+          class="frame square"
+          title="切换远近视角"
+          aria-label="切换远近视角"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 20 20">
+            <path
+              d="M5 1h7v2H5zM3 3h2v2H3zM1 5h2v7H1zM3 12h2v2H3zM5 14h7v2H5zM12 12h2v2h-2zM14 5h2v7h-2zM12 3h2v2h-2zM13 14h3v1h1v1h1v1h1v2h-3v-1h-1v-1h-1v-1h-1zM5 8h7v1H5z"
+            />
+            <path id="plus" d="M8 5h1v7H8z" />
+          </svg>
+        </button>
+        <button id="fullscreen" class="frame square" title="切换全屏" aria-label="切换全屏">
+          <svg viewBox="0 0 20 20">
+            <path d="M1 2h7v2H3v4H1zM12 2h7v6h-2V4h-5zM1 12h2v4h5v2H1zM17 12h2v6h-7v-2h5z" />
+          </svg>
+        </button>
+        <button id="help" class="frame square" title="操作与设置" aria-label="操作与设置">
+          <svg viewBox="0 0 20 20">
+            <path d="M7 1h6v2h2v2h2v5h-2v2h-3v2H9v-4h3V8h2V5h-2V4H8v1H6v2H3V4h2V2h2zm2 15h3v3H9z" />
+          </svg>
+        </button>
+        <span id="tools">
+          <button class="frame square" id="bag" title="背包" aria-label="背包" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5V2h8v3h2v2h2v5h2v9h-3v1H5v-1H2v-9h2V7h2V5zm2 0h4V4h-4z" fill-rule="evenodd"/>
+              <path fill="#765339" d="M7 9h10v2H7zm0 4h10v7H7zm2 3v2h6v-2z" fill-rule="evenodd"/>
+            </svg>
+          </button>
+          <button class="frame square" id="phone" title="手机" aria-label="手机" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 1h12v1h1v20h-1v1H6v-1H5V2h1zm1 4v13h10V5zm4 15v1h2v-1z" fill-rule="evenodd"/>
+              <path d="M9 7h4v1h-2v2H9z"/>
+            </svg>
+          </button>
+          <button class="frame square" id="closet" title="换装 (C)" aria-label="换装" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h2v2h1v1h4V5h1V3h2v1h2v1h2v1h2v5h-2v1h-3v10H6V12H3v-1H1V6h2V5h2V4h2z"/>
+              <path fill="#765339" d="M7 4h2v2h2v1h2V6h2V4h2v3h-2v1h-2v2h-2V8H9V7H7zm1 14h8v2H8z"/>
+            </svg>
+          </button>
+          <button class="frame square" id="log" title="对话记录" aria-label="对话记录" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill-rule="evenodd" d="M2 3h20v15H11l-5 4v-4H2zm2 2v11h4v2l3-2h9V5z"/>
+              <path d="M6 8h12v2H6zm0 4h8v2H6z"/>
+            </svg>
+          </button>
+          <button class="frame square" id="save" title="保存进度" aria-label="保存进度" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill-rule="evenodd" d="M2 2h16l4 4v16H2zm4 0v8h11V2zm0 12v6h12v-6z"/>
+              <path d="M12 3h3v5h-3zM8 16h8v2H8z"/>
+            </svg>
+          </button>
+        </span>
+      </nav>
+      <footer>
+        <div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
+        <button id="interact"><kbd>F</kbd><span id="prompt">互动</span></button>
+        <div class="mouse">
+          <svg viewBox="0 0 14 18" width="16" height="21">
+            <path
+              d="M4 0h6v1h2v2h1v12h-2v2H9v1H5v-1H3v-2H1V3h1V1h2zm0 8v6h1v1h4v-1h1V8zm4-6v5h3V4h-1V2z"
+              fill-rule="evenodd"
+            />
+          </svg>
+          点击前往
+        </div>
+      </footer>
+    </div>
+    <button id="story" hidden aria-live="polite">
+      <span id="portrait" hidden></span><span id="scene-place"></span><strong id="speaker"></strong>
+      <span id="line"></span><span id="translation"></span><small>F　继续　▼</small>
+    </button>
+    <div id="message" role="status">正在加载场景…</div>
+    <dialog id="pocket">
+      <button id="put-away" aria-label="收起">×</button>
+      <div id="display"></div>
+    </dialog>
+    <dialog id="wardrobe" aria-labelledby="closet-title">
+      <button id="close-closet" aria-label="关闭衣橱">×</button>
+      <h1 id="closet-title">衣橱</h1>
+      <div id="looks"></div>
+      <div class="turn">
+        <button id="turn-left" aria-label="向左转">◀</button>
+        <span>旋转预览</span>
+        <button id="turn-right" aria-label="向右转">▶</button>
+        <button id="look-detail" aria-pressed="false">面部特写</button>
+      </div>
+    </dialog>
+    <dialog id="panel" aria-labelledby="heading">
+      <button id="close" aria-label="关闭">×</button>
+      <h1 id="heading"></h1>
+      <p id="copy"></p>
+      <div id="levels" hidden>
+        <label>音乐 <input id="music" type="range" min="0" max="100" value="46"></label>
+        <label>音效 <input id="effects" type="range" min="0" max="100" value="32"></label>
+      </div>
+      <div id="choices"></div>
+    </dialog>
+  </body>
+</html>
