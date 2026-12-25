@@ -137,7 +137,7 @@ export function createWebServer({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = createWebServer()
-  server.listen(Number(process.env.PORT || 4173), '127.0.0.1', () => {
+  server.listen(Number(process.env.PORT || 3010), '127.0.0.1', () => {
     console.log(`Starlight Town  http://127.0.0.1:${server.address().port}/`)
   })
 }
