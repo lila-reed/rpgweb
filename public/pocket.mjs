@@ -166,7 +166,9 @@ export function showParty({ pack, campaign }, locale) {
   const party = pack.data.party
   open('party', '队员状态')
   display.append(element('h1', '队员状态'))
-  for (const member of party.members) {
+  for (const base of party.members) {
+    const state = base.states?.find((s) => campaign.world.flags[s.flag])
+    const member = state ? { ...base, ...state } : base
     const row = element('article', '')
     const face = element('span', '')
     paintPortrait(face, pack, { speaker: member.name, face: member.face })
@@ -284,6 +286,12 @@ export function showActivity(campaign, urls) {
     const top = element('header', m.title)
     display.replaceChildren(top)
     if (m.subtitle) display.append(element('small', m.subtitle))
+    if (m.kind === 'decision' && m.image) {
+      const image = new Image()
+      image.src = urls[m.image]
+      image.alt = m.alt ?? ''
+      display.append(image)
+    }
     if (m.total) {
       const strip = element('div', '')
       strip.className = 'ticks'

@@ -184,6 +184,66 @@ export function renderer(canvas, atlas, sky, map) {
     ctx.restore()
   }
 
+  function aura({ x, y, color, phase }) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(0.91, 1)
+    ctx.globalCompositeOperation = 'lighter'
+    const r = 52 + 1.5 * Math.cos(phase)
+    const light = ctx.createRadialGradient(0, 0, r * 0.48, 0, 0, r)
+    light.addColorStop(0, 'transparent')
+    light.addColorStop(1, color)
+    ctx.fillStyle = light
+    ctx.globalAlpha = 0.27
+    ctx.beginPath()
+    ctx.arc(0, 0, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = color
+    ctx.globalAlpha = 0.8
+    ctx.lineWidth = 1.3
+    ctx.stroke()
+    ctx.strokeStyle = '#ffd5bf'
+    ctx.beginPath()
+    ctx.arc(0, 0, r - 2, 3.56, 4.21)
+    ctx.stroke()
+    for (let i = 0; i < 9; i++) {
+      const t = phase * 0.31 + i * 2.4
+      sparkle(Math.cos(t) * r, Math.sin(t) * r, 1.2, color)
+    }
+    ctx.restore()
+  }
+
+  function trail({ x, y, dx, dy, color, spread, fraction, length }) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(Math.atan2(dy, dx))
+    ctx.globalCompositeOperation = 'lighter'
+    const reach = Math.hypot(dx, dy)
+    const distance = (length ?? reach + 42) * (1 - (1 - fraction) ** 3)
+    const span = spread * Math.min(1, fraction * 3)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    if (spread) {
+      ctx.moveTo(distance - span * 0.54, -span)
+      ctx.quadraticCurveTo(distance + span * 0.54, 0, distance - span * 0.54, span)
+    } else {
+      ctx.moveTo(Math.max(0, distance * fraction - 42), 0)
+      ctx.lineTo(distance, 0)
+    }
+    for (const [width, opacity] of [[26, 0.12], [12, 0.32], [6, 0.7], [2, 1]]) {
+      ctx.strokeStyle = width === 2 ? '#ffe4c0' : color
+      ctx.globalAlpha = opacity * Math.min(1, 3 * (1 - fraction))
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+    const impact = Math.max(0, distance - reach)
+    for (let i = 0; i < 16 && impact; i++) {
+      const a = i * 2.4, r = impact * (1 + (i % 4) / 3)
+      sparkle(reach + r * Math.cos(a), r * Math.sin(a), 1 + i % 3, i % 2 ? color : '#ffead1')
+    }
+    ctx.restore()
+  }
+
   function atmosphere({ x, y, lighting, effect, fraction, display }, w, h, dpr) {
     ctx.save()
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -295,6 +355,12 @@ export function renderer(canvas, atlas, sky, map) {
     const targets = []
     for (const c of commands) {
       switch (c.op) {
+        case 'aura':
+          aura(c)
+          break
+        case 'trail':
+          trail(c)
+          break
         case 'atmosphere':
           atmosphere(c, w, h, dpr)
           break

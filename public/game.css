@@ -1112,11 +1112,43 @@ button:disabled {
     display: none;
   }
 }
+#closeup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 14px;
+  pointer-events: none;
+}
+#closeup > * {
+  pointer-events: auto;
+  cursor: pointer;
+  max-height: 100%;
+  overflow: auto;
+  animation: reveal 180ms ease-out;
+}
+#closeup img {
+  display: block;
+  max-width: min(88vw, 736px);
+  border-radius: 5px;
+  border: 2px solid #e8c88b;
+  box-shadow: 0 0 0 4px #0b1124, 0 12px 40px #020416aa, 0 0 0 100vmax #050a1d66;
+}
+@keyframes reveal {
+  from { opacity: 0; transform: scale(.96); }
+}
+#closeup .paper {
+  position: relative;
+  text-align: left;
+}
 #story.paper {
   bottom: 50%;
   translate: -50% 50%;
-  width: min(464px, 90vw);
   max-height: 92dvh;
+}
+#story.paper, #closeup .paper {
+  width: min(464px, 90vw);
   overflow: auto;
   isolation: isolate;
   border-radius: 2px;
@@ -1137,7 +1169,7 @@ button:disabled {
 #story.paper #scene-place {
   display: none;
 }
-#story.paper #speaker {
+#story.paper #speaker, #closeup strong {
   display: block;
   color: #842c2c;
   text-align: center;
@@ -1150,11 +1182,11 @@ button:disabled {
   font-size: inherit;
   line-height: inherit;
 }
-.paper #line > span {
+.paper #line > span, #closeup .paper div > span {
   display: block;
   margin-top: 14px;
 }
-.paper #line > span:last-child:not(:only-child) {
+.paper #line > span:last-child:not(:only-child), #closeup .paper div > span:last-child {
   text-align: right;
   margin-top: 33px;
 }
@@ -1168,7 +1200,7 @@ button:disabled {
     1px 1px #56312a,
     -1px -2px #855453;
 }
-#story.paper::before {
+#story.paper::before, #closeup .paper::before {
   content: '✦';
   display: grid;
   place-items: center;
@@ -1186,11 +1218,11 @@ button:disabled {
   color: #733a2f;
 }
 @media (max-width: 520px), (max-height: 500px) {
-  #story.paper {
+  #story.paper, #closeup .paper {
     padding: 21px 23px 40px;
     font-size: 15px;
   }
-  .paper #line > span {
+  .paper #line > span, #closeup .paper div > span {
     margin-top: 6px;
   }
 }
@@ -1557,6 +1589,16 @@ button:disabled {
 .required h2 {
   margin: 8px 0 12px;
   font: 16px/1.5 'Microsoft YaHei', sans-serif;
+}
+.activity.decision.required header { color: var(--red) }
+.activity.decision.required small { color: #635748 }
+.activity.decision #display > img {
+  display: block;
+  margin: 14px auto;
+  max-width: 100%;
+  max-height: 28dvh;
+  border: 1px solid #b8a881;
+  border-radius: 3px;
 }
 .search header { display: flex; align-items: center; gap: 14px }
 .search header span { font: 16px monospace; margin-left: auto }

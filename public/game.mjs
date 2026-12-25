@@ -9,6 +9,7 @@ import { mainMenu, presentCampaign, messages, taskProgress } from '/rpgview/menu
 
 const $ = (id) => document.getElementById(id)
 const canvas = $('world'),
+  controls = $('hud').querySelector('footer'),
   panel = $('panel')
 const keys = new Set()
 const sessions = new Map()
@@ -302,6 +303,7 @@ function home() {
   history.replaceState(null, '', '/')
   $('hud').hidden = $('message').hidden = true
   $('story').hidden = true
+  $('closeup').hidden = true
   document.body.classList.remove('directing')
   $('home').hidden = false
   document.title = '星光镇 · Starlight Town'
@@ -578,6 +580,74 @@ function nextLine() {
   }
 }
 $('story').onclick = nextLine
+
+function paperRows(container, text, emphasis) {
+  container.replaceChildren()
+  for (const [index, row] of text.split('\n').entries()) {
+    const line = document.createElement('span')
+    if (index === emphasis) line.className = 'emphasis'
+    for (const part of row.split(/(□+)/)) {
+      const segment = document.createElement('span')
+      if (part.startsWith('□')) segment.className = 'smear'
+      segment.textContent = part
+      line.append(segment)
+    }
+    container.append(line)
+  }
+}
+
+// The insert shares the cue's lifetime. It never takes focus or pauses the sequence.
+const closeup = $('closeup')
+closeup.onclick = nextLine
+function fitCloseup() {
+  if (closeup.hidden) return
+  const story = $('story')
+  const bottom = story.hidden
+    ? Math.min(190, innerHeight * 0.22)
+    : innerHeight - story.getBoundingClientRect().top
+  closeup.style.bottom = bottom + 'px'
+}
+new ResizeObserver(fitCloseup).observe($('story'))
+window.addEventListener('resize', fitCloseup)
+function showCloseup(id) {
+  const shot = active.pack.data.closeups?.[id]
+  closeup.hidden = !shot
+  if (!shot) {
+    closeup.replaceChildren()
+    return
+  }
+  const t = (s) => translate(active.pack.data, lang, s)
+  if (shot.image) {
+    const url = active.pack.urls[shot.outfits?.[active.view.wardrobe?.current] ?? shot.image]
+    if (!url) {
+      closeup.hidden = true
+      return
+    }
+    if (closeup.firstChild?.getAttribute('src') !== url) {
+      const img = new Image()
+      img.alt = t(shot.alt)
+      img.onerror = () => {
+        if (closeup.firstChild !== img) return
+        closeup.hidden = true
+        closeup.replaceChildren()
+      }
+      img.src = url
+      closeup.replaceChildren(img)
+    }
+  } else if (closeup.firstChild?.dataset.paper !== id) {
+    const paper = document.createElement('article')
+    paper.className = 'paper'
+    paper.dataset.paper = id
+    const title = document.createElement('strong')
+    title.textContent = t(shot.title)
+    const body = document.createElement('div')
+    paperRows(body, t(shot.text), shot.emphasis)
+    paper.append(title, body)
+    closeup.replaceChildren(paper)
+  }
+  fitCloseup()
+}
+
 function direct(now) {
   let cue = active.campaign.currentCue()
   if (cue && active.cue === cue && cue.ms && now - active.cueTime >= cue.ms) {
@@ -606,24 +676,10 @@ function direct(now) {
       paintPortrait($('portrait'), active.pack, cue)
       $('story').classList.toggle('paper', cue.style === 'paper')
       $('line').textContent = t(cue.text)
-      if (cue.style === 'paper') {
-        const rows = $('line').textContent.split('\n')
-        $('line').replaceChildren(
-          ...rows.map((row, index) => {
-            const line = document.createElement('span')
-            if (index === cue.emphasis) line.className = 'emphasis'
-            for (const part of row.split(/(□+)/)) {
-              const segment = document.createElement('span')
-              if (part.startsWith('□')) segment.className = 'smear'
-              segment.textContent = part
-              line.append(segment)
-            }
-            return line
-          }),
-        )
-      }
+      if (cue.style === 'paper') paperRows($('line'), t(cue.text), cue.emphasis)
       $('translation').textContent = cue.translation?.[lang] ?? ''
     }
+    showCloseup(cue?.closeup)
   }
   return cue ? now - active.cueTime : 0
 }
@@ -649,11 +705,18 @@ const mappings = {
   KeyD: 'right',
   ArrowRight: 'right',
 }
-const holdDelay = 280
+const holdDelay = 205
 let repeatFrom = Infinity
-function steer(held = false) {
-  const down = (dir) => [...keys].some((k) => mappings[k] === dir)
-  active.view.steer(down('right') - down('left'), down('down') - down('up'), held)
+function steer(held = false, redirect = false) {
+  // Last pressed key wins on each axis, even during a quick reversal.
+  let x = 0, y = 0
+  for (const key of keys) {
+    if (mappings[key] === 'right') x = 1
+    if (mappings[key] === 'left') x = -1
+    if (mappings[key] === 'down') y = 1
+    if (mappings[key] === 'up') y = -1
+  }
+  active.view.steer(x, y, held, redirect)
 }
 
 window.addEventListener('keydown', (e) => {
@@ -679,20 +742,24 @@ window.addEventListener('keydown', (e) => {
     } else if (e.code === 'Escape') home()
     return
   }
+  if (controls.hidden && (confirmKey || e.code in mappings)) return
   if (e.key === 'Shift') keys.add(e.code)
   else if (e.code === 'KeyC' && !e.repeat) openWardrobe()
   else if (e.code in mappings) {
     e.preventDefault()
     if (e.repeat || keys.has(e.code)) return
+    if (![...keys].some((k) => k in mappings)) repeatFrom = performance.now() + holdDelay
     keys.add(e.code)
-    repeatFrom = performance.now() + holdDelay
     steer()
   } else if (!e.repeat && confirmKey) {
     e.preventDefault()
     interact()
   } else if (e.code === 'Escape') home()
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('keyup', (e) => {
+  if (keys.delete(e.code) && e.code in mappings && [...keys].some((k) => k in mappings))
+    steer(false, true)
+})
 window.addEventListener('blur', clearInput)
 canvas.onpointermove = (e) => {
   if (e.pointerType === 'mouse') cursor = { x: e.clientX, y: e.clientY }
@@ -704,6 +771,7 @@ canvas.onclick = (e) => {
   if (!active || busy || panel.open || wardrobe.open) return
   const cue = active.campaign.currentCue()
   if (cue && !cue.allowMove) return nextLine()
+  if (controls.hidden) return
   releaseDirections()
   active.view.click(active.screen.toWorld({ x: e.clientX, y: e.clientY }), active.screen.opaque)
 }
@@ -767,6 +835,7 @@ function tick(now) {
       if ($('phone').hidden === active.campaign.phoneUnlocked)
         $('phone').hidden = !active.campaign.phoneUnlocked
       active.task = task
+      controls.hidden = !!active.data.scriptedMovement && !!task.done
       active.near = scene.near
       $('mission').hidden = !!task.hidden && !task.done
       $('tasks').hidden = !!task.hidden
