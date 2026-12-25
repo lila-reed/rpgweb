@@ -3,6 +3,7 @@ import { pocket, showBag, showPhone, showLog, showTasks, showParty, paintPortrai
 import { renderer } from './canvas.mjs'
 import { play, selectAudio, setLoopEffect } from './audio.mjs'
 import { content, json, image } from './content.mjs'
+import { setupPageControls } from './page.mjs'
 import { createView } from '/rpgview/index.mjs'
 import { mapData, translate } from '/rpgview/packages.mjs'
 import { mainMenu, presentCampaign, messages, taskProgress } from '/rpgview/menu.mjs'
@@ -685,15 +686,7 @@ function direct(now) {
 }
 $('close').onclick = () => panel.close()
 $('zoom').onclick = () => $('zoom').setAttribute('aria-pressed', (zoom = !zoom))
-if (!document.fullscreenEnabled) $('fullscreen').hidden = true
-$('fullscreen').onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
-  } catch {
-    notify('当前窗口不支持全屏。')
-  }
-}
+setupPageControls(notify)
 
 const mappings = {
   KeyW: 'up',

@@ -335,14 +335,15 @@ export function renderer(canvas, atlas, sky, map) {
       }
     }
     const span = map?.dynamic ? map.tiles[0].length + map.tiles.length : 0
+    const sideMenu = title && (w > 740 || (w > h && h <= 540))
     const fit = Math.min(
-      (title && w > 740 ? w * 0.64 : w) / (span ? span * 32 + 100 : 788),
+      (sideMenu ? w * 0.64 : w) / (span ? span * 32 + 100 : 788),
       Math.max(h * 0.71, h - 126) / (span ? span * 16 + 180 : 532),
     )
     scale = zoom
       ? Math.max(fit * 1.55, Math.min(w, h) / 275)
       : fit * (title || map?.dynamic ? 1 : 1.09)
-    ox = w * (title && w > 740 ? 0.665 : 0.5) - (zoom ? camera.x * scale : 0)
+    ox = w * (sideMenu ? 0.665 : 0.5) - (zoom ? camera.x * scale : 0)
     oy = h / 2 - (zoom ? (camera.y - 15) * scale : Math.min(20, h * 0.025))
     if (map?.follow && !zoom) {
       scale = Math.max(fit * 1.13, Math.min(1.32, w / 385, h / 390))

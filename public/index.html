@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#192851" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>星光镇 · Starlight Town</title>
     <link rel="icon" href="/star.svg" />
     <link rel="stylesheet" href="/game.css" />
@@ -15,6 +17,20 @@
       <div class="mast"><div class="crest"><img src="/star.svg" width="40" alt=""></div>
       <h2>星光镇</h2><div class="latin">STARLIGHT TOWN</div></div>
       <div id="actions"></div><p id="warning"></p>
+      <div id="home-tools">
+        <button id="share" class="frame">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M14 1h5v5h-5V5L6 9v2l8 4v-1h5v5h-5v-2l-8-4H1V7h5l8-4z"/>
+          </svg>
+          分享游戏
+        </button>
+        <button id="home-fullscreen" class="frame">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M1 2h7v2H3v4H1zM12 2h7v6h-2V4h-5zM1 12h2v4h5v2H1zM17 12h2v6h-7v-2h5z"/>
+          </svg>
+          <span>全屏</span>
+        </button>
+      </div>
     </section>
     <div id="hud" hidden>
       <div id="targets"></div>
@@ -144,6 +160,13 @@
       <span id="line"></span><span id="translation"></span><small>F　继续　▼</small>
     </button>
     <div id="message" role="status">正在加载场景…</div>
+    <dialog id="share-panel" aria-labelledby="share-title">
+      <button id="close-share" aria-label="关闭分享">×</button>
+      <h1 id="share-title">分享游戏</h1>
+      <input id="share-url" aria-label="游戏链接" type="url" readonly />
+      <p id="share-status" role="status"></p>
+      <button class="frame" id="copy-link">复制链接</button>
+    </dialog>
     <dialog id="pocket">
       <button id="put-away" aria-label="收起">×</button>
       <div id="display"></div>
