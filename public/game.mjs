@@ -798,8 +798,12 @@ function flush() {
     else notify(event.text)
   }
 }
+let lastPlayFrame
+document.addEventListener('visibilitychange', () => { lastPlayFrame = undefined })
 function tick(now) {
   try {
+    const previous = lastPlayFrame
+    lastPlayFrame = undefined
     if (!$('home').hidden) {
       const bg = active?.data.indoor ? active : preview
       if (bg && (bg !== active || active.lastFrame)) {
@@ -813,6 +817,10 @@ function tick(now) {
         ctx.fillRect(0, 0, canvas.width, canvas.height)
       }
     } else if (active && !busy && !panel.open && !wardrobe.open && !pocket.open) {
+      if (!document.hidden) {
+        if (previous != null) active.campaign.elapse(now - previous)
+        lastPlayFrame = now
+      }
       const elapsed = direct(now)
       const { view, screen } = active
       if (now >= repeatFrom && [...keys].some((k) => k in mappings)) steer(true)

@@ -174,13 +174,13 @@ export function showParty({ pack, campaign }, locale) {
     paintPortrait(face, pack, { speaker: member.name, face: member.face })
     const stats = element('div', '')
     stats.append(element('h2', t(member.name)))
-    const values = campaign.world.party?.[member.name] ?? member.values
     party.labels.forEach((name, i) => {
+      const value = campaign.world.party?.[member.name]?.[i] ?? member.values[i]
       const label = element('label', t(name))
       const meter = element('progress', '')
       meter.max = 100
-      meter.value = values[i]
-      label.append(meter, element('b', values[i] + ' / 100'))
+      meter.value = value
+      label.append(meter, element('b', value + ' / 100'))
       stats.append(label)
     })
     stats.append(element('small', t(member.note)))
@@ -251,13 +251,23 @@ export function showActivity(campaign, urls) {
   const cue = campaign.currentCue()
   let timer,
     finished = false
+  let lastTick
+  function updateClock() {
+    if (lastTick == null) return
+    const now = performance.now()
+    campaign.elapse(now - lastTick)
+    lastTick = now
+  }
+  function finish() {
+    finished = true
+    close()
+  }
   const answer = (value) => {
+    updateClock()
+    if (campaign.currentCue() !== cue) return finish()
     campaign.respond(value)
     if (campaign.currentCue() === cue) render()
-    else {
-      finished = true
-      close()
-    }
+    else finish()
   }
   function shortcuts(e) {
     if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault()
@@ -324,6 +334,20 @@ export function showActivity(campaign, urls) {
       display.append(field)
     }
     if (m.kind === 'timing') {
+      if (m.remainingMs != null) {
+        const clock = element('span', '')
+        top.append(clock)
+        lastTick ??= performance.now()
+        const tick = () => {
+          updateClock()
+          if (campaign.currentCue() !== cue) return finish()
+          const seconds = Math.ceil(campaign.activity().remainingMs / 1000)
+          clock.textContent = '　' + seconds + ' 秒'
+          clock.style.color = seconds <= 5 ? '#ff807c' : '#ffdc77'
+        }
+        timer = setInterval(tick, 80)
+        tick()
+      }
       const track = element('div', '')
       track.className = 'gauge'
       const zone = element('span', '')
