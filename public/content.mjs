@@ -52,33 +52,40 @@ export async function content(
   Object.assign(urls, imports)
   const data = compose(manifests)
   const atlas = {}
-  const sheets = []
-  let w = 1,
-    h = 0
-  function append(img, width, height) {
-    w = Math.max(w, width)
-    sheets.push({ img, y: h, width, height })
-    h += height
+  // Keep the existing vertical coordinates, but never allocate the giant
+  // intermediate canvas. Each logical sprite still belongs to just one page.
+  const sprites = { pages: [], width: 1, height: 0 }
+  function append(img) {
+    sprites.pages.push({ img, y: sprites.height })
+    sprites.width = Math.max(sprites.width, img.width)
+    sprites.height += img.height
   }
-  for (const dir of sheetsToLoad) {
-    const [metadata, img] = await Promise.all([json(dir + 'atlas.json'), image(dir + 'atlas.png')])
-    for (const [key, f] of Object.entries(metadata)) atlas[key] = { ...f, y: f.y + h }
-    append(img, img.width, img.height)
+  // Request independent sheets together. Source order determines replacement
+  // priority and the logical y offset, regardless of which image decoded first.
+  const pages = await Promise.all(sheetsToLoad.map((dir) =>
+    Promise.all([json(dir + 'atlas.json'), image(dir + 'atlas.png')]),
+  ))
+  for (const [metadata, img] of pages) {
+    for (const [key, f] of Object.entries(metadata)) atlas[key] = { ...f, y: f.y + sprites.height }
+    append(img)
   }
   for (const [key, r] of Object.entries(data.resources ?? {})) {
     if (r.kind !== 'image') continue
     const img = await image(urls[r.file])
-    const width = Number(r.width) || Math.min(128, img.width)
+    const width = Math.max(1, Math.round(Number(r.width) || Math.min(128, img.width)))
     const height = Math.max(1, Math.round((img.height * width) / img.width))
-    atlas[key] = { x: 0, y: h, width, height, top: 0, foot: height - 4, directions: 1, poses: 1 }
-    append(img, width, height)
+    atlas[key] = { x: 0, y: sprites.height, width, height, top: 0, foot: height - 4, directions: 1, poses: 1 }
+    if (img.width === width) append(img)
+    else {
+      const scaled = document.createElement('canvas')
+      scaled.width = width
+      scaled.height = height
+      const ctx = scaled.getContext('2d')
+      ctx.imageSmoothingEnabled = false
+      ctx.drawImage(img, 0, 0, width, height)
+      append(scaled)
+    }
   }
-  const sprites = document.createElement('canvas')
-  sprites.width = w
-  sprites.height = h || 1
-  const ctx = sprites.getContext('2d')
-  ctx.imageSmoothingEnabled = false
-  for (const s of sheets) ctx.drawImage(s.img, 0, s.y, s.width, s.height)
   // The editor can still display logical atlas frames if rpgengine is absent.
   const details = models
     ? atlas

@@ -1,6 +1,7 @@
 import { actorPreview, drawSprite } from './sprites.mjs'
 import { pocket, showBag, showPhone, showLog, showTasks, showParty, paintPortrait, showActivity } from './pocket.mjs'
 import { renderer } from './canvas.mjs'
+import { placeTarget } from './targets.mjs'
 import { play, selectAudio, setLoopEffect } from './audio.mjs'
 import { content, json, image } from './content.mjs'
 import { setupPageControls } from './page.mjs'
@@ -518,23 +519,13 @@ function renderHistory(task) {
       return button
     }),
   )
-  list.scrollTop = 0
+  list.scrollTop = list.scrollHeight
 }
 
 function renderTargets(targets) {
   const layer = $('targets')
-  // A pinned marker still needs a clickable label outside the HUD.
-  const header = targets.length && document.querySelector('#hud header').getBoundingClientRect()
-  const nav = targets.length && document.querySelector('#hud nav').getBoundingClientRect()
+  targets.sort((a, b) => Number(a.optional) - Number(b.optional))
   for (const [i, t] of targets.entries()) {
-    if (t.top - 58 < header.bottom && t.left - 88 < header.right) {
-      if (header.right + 176 < innerWidth) t.left = header.right + 88
-      else t.top = Math.min(innerHeight - 112, header.bottom + 62)
-    }
-    if (t.left + 88 > nav.left && t.top - 58 < nav.bottom && t.top + 24 > nav.top) {
-      if (nav.top < 100) t.top = nav.bottom + 62
-      else t.left = nav.left - 88
-    }
     let button = layer.children[i]
     if (!button) {
       button = document.createElement('button')
@@ -548,17 +539,36 @@ function renderTargets(targets) {
       layer.append(button)
     }
     button.classList.toggle('optional', !!t.optional)
-    button.style.left = t.left + 'px'
-    button.style.top = t.top + 'px'
     if (button.dataset.id !== t.id) button.dataset.id = t.id
     const [label, icon] = button.children
     const [key, action] = label.children
     if (key.textContent !== t.key) key.textContent = t.key
-    const text = t.action + (t.direction ? ' ' + t.direction : '')
-    if (action.textContent !== text) action.textContent = text
+    if (action.textContent !== t.action) action.textContent = t.action
     if (icon.textContent !== t.text) icon.textContent = t.text
   }
   while (layer.childElementCount > targets.length) layer.lastElementChild.remove()
+  if (!targets.length) return
+  const obstacles = Array.from(document.querySelectorAll('#hud header, #hud nav, #hud footer'),
+    (el) => el.getBoundingClientRect()).filter((rect) => rect.width && rect.height)
+  obstacles.push(targets[0].player)
+  // Batch layout reads before positioning any of the buttons.
+  const labels = targets.map((t, i) => {
+    const [label, icon] = layer.children[i].children
+    t.labelWidth = label.offsetWidth - (label.dataset.arrow ? 18 : 0)
+    t.labelHeight = label.offsetHeight
+    return { label, icon, t, ...placeTarget(t, obstacles, innerWidth, innerHeight) }
+  })
+  for (const { label, icon, t, x, y, showPin, direction } of labels) {
+    const button = label.parentElement
+    button.style.left = x + 'px'
+    button.style.top = y + 'px'
+    if (label.dataset.arrow !== direction) label.dataset.arrow = direction
+    icon.hidden = !showPin
+    if (showPin) {
+      icon.style.left = `calc(50% + ${t.left - x}px)`
+      icon.style.top = `calc(50% + ${t.top - y}px)`
+    }
+  }
 }
 function interact() {
   keys.clear()
@@ -829,7 +839,7 @@ function tick(now) {
       if (active.campaign.currentCue() !== active.cue) direct(now)
       active.lastFrame = scene
       setLoopEffect(scene.loopEffect)
-      renderTargets(screen.draw(scene, now, zoom))
+      const targets = screen.draw(scene, now, zoom)
       const { task, prompt } = scene
       const party = active.pack.data.party
       $('party').hidden = !party || !!(party.unlockFlag && !active.campaign.world.flags[party.unlockFlag])
@@ -850,6 +860,7 @@ function tick(now) {
       const counter = taskProgress(task)
       if ($('counter').textContent !== counter) $('counter').textContent = counter
       if ($('prompt').textContent !== (prompt || '互动')) $('prompt').textContent = prompt || '互动'
+      renderTargets(targets)
 
       active.queue.push(...messages(active.pack.data, scene.events, lang))
       flush()

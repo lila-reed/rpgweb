@@ -3,15 +3,52 @@
 const sheets = new WeakMap()
 const masks = new WeakMap()
 
+// All source rectangles are page-local, including fallback actors and icons.
+// A plain canvas is also supported for previews and single-sheet projects.
+function pageAt(sprites, y) {
+  return sprites.pages.find((page) => y >= page.y && y < page.y + page.img.height)
+}
+
+export function drawAtlas(ctx, sprites, sx, sy, w, h, x, y, width = w, height = h) {
+  if (sprites.pages) {
+    const page = pageAt(sprites, sy)
+    if (!page) return
+    sprites = page.img
+    sy -= page.y
+  }
+  ctx.drawImage(sprites, sx, sy, w, h, x, y, width, height)
+}
+
 // One bit per tested logical pixel. Read a small tile only on demand, never
 // duplicate an entire atlas (or its high-resolution actor components) per map.
 export function alphaMask(sprites, threshold = 63) {
   let variants = masks.get(sprites)
   if (!variants) masks.set(sprites, (variants = new Map()))
   if (variants.has(threshold)) return variants.get(threshold)
+  if (sprites.pages) {
+    const opaque = (x, y) => {
+      const page = pageAt(sprites, y)
+      return !!page && alphaMask(page.img, threshold)(x, y - page.y)
+    }
+    variants.set(threshold, opaque)
+    return opaque
+  }
   const tiles = new Map()
-  const ctx = sprites.getContext('2d')
+  const ctx = sprites.getContext?.('2d')
   const size = 128
+  let scratch
+  function pixels(x, y) {
+    if (ctx) return ctx.getImageData(x, y, size, size).data
+    if (!scratch) {
+      const tile = document.createElement('canvas')
+      tile.width = tile.height = size
+      scratch = tile.getContext('2d', { willReadFrequently: true })
+    }
+    // The final tile may extend beyond a short or narrow page.
+    scratch.clearRect(0, 0, size, size)
+    scratch.drawImage(sprites, x, y, size, size, 0, 0, size, size)
+    return scratch.getImageData(0, 0, size, size).data
+  }
   const columns = Math.ceil(sprites.width / size)
   const opaque = (x, y) => {
     if (x < 0 || y < 0 || x >= sprites.width || y >= sprites.height) return false
@@ -20,7 +57,7 @@ export function alphaMask(sprites, threshold = 63) {
     const key = j * columns + i
     let bits = tiles.get(key)
     if (!bits) {
-      const { data } = ctx.getImageData(i * size, j * size, size, size)
+      const data = pixels(i * size, j * size)
       bits = new Uint8Array((size * size) / 8)
       for (let p = 0; p < size * size; ++p)
         if (data[p * 4 + 3] > threshold) bits[p >> 3] |= 1 << (p & 7)
@@ -96,7 +133,7 @@ export function drawSprite(ctx, sprites, sx, sy, w, h, x, y, expression, crop) {
   // during the first decode, including when an optional file fails to load.
   if (frame && !frame.sheet.pending) frame.sheet.load().catch(console.warn)
   if (!frame?.sheet.img && !frame?.sheet.model) {
-    ctx.drawImage(sprites, sx, sy, w, h, x, y, w, h)
+    drawAtlas(ctx, sprites, sx, sy, w, h, x, y)
     return
   }
   let part = frame
@@ -118,7 +155,7 @@ export function drawSprite(ctx, sprites, sx, sy, w, h, x, y, expression, crop) {
   const density = Math.hypot(transform.a, transform.b)
   const bitmap = frame.sheet.model?.image(part, density, expression)
   if (!bitmap && !frame.sheet.img) {
-    ctx.drawImage(sprites, sx, sy, w, h, x, y, w, h)
+    drawAtlas(ctx, sprites, sx, sy, w, h, x, y)
     return
   }
   ctx.save()

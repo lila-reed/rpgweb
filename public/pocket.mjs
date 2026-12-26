@@ -1,6 +1,10 @@
 import { inventoryEntries, countdownText, portraitFor, signLines, taskJournal } from '/rpgview/menu.mjs'
 
 import { translate } from '/rpgview/packages.mjs'
+import { play } from './audio.mjs'
+import { drawAtlas } from './sprites.mjs'
+import { clockDraft } from './clock-draft.mjs'
+import { tracingSheet } from './tracing-sheet.mjs'
 const get = (id) => document.getElementById(id)
 export const pocket = get('pocket')
 const display = get('display')
@@ -58,7 +62,8 @@ function icon(pack, key) {
   const w = Math.round(f.width * scale),
     h = Math.round(f.height * scale)
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(
+  drawAtlas(
+    ctx,
     pack.sprites,
     f.x,
     f.y,
@@ -105,6 +110,75 @@ export function showBag({ pack, campaign, data }, locale) {
 // Screen modules receive a content node and the active page model. A module
 // can return a cleanup function for timers, gestures or subscriptions.
 const screens = {
+  home(root, page) {
+    pocket.classList.add('smart')
+    const status = element('div', page.signal ? '▂▄▆　5G' : '无信号')
+    status.className = 'network'
+    status.append(element('span', '87%'))
+    const screen = element('section', '')
+    screen.className = 'handset'
+    root.append(status, screen)
+
+    function button(label, click) {
+      const b = element('button', label)
+      b.onclick = click
+      return b
+    }
+    function openPage(title, back) {
+      const returnButton = button('‹ 返回', back)
+      screen.className = 'handset app-page'
+      screen.replaceChildren(returnButton, element('h2', title))
+      screen.scrollTop = 0
+      returnButton.focus()
+    }
+    function read(app, item) {
+      openPage(item.title, () => list(app))
+      screen.append(element('small', item.summary), element('p', item.body))
+      if (!item.call) return
+      const result = element('p', '')
+      result.setAttribute('aria-live', 'polite')
+      screen.append(button('拨打电话', () => {
+        result.textContent = page.signal ? item.call : '无信号，无法呼出。'
+        if (page.signal && item.callSound) play(item.callSound)
+      }), result)
+    }
+    function list(app) {
+      openPage(app.title, home)
+      if (app.network && !page.signal) {
+        screen.append(element('p', '无法连接网络。请检查信号后重试。'))
+        return
+      }
+      for (const item of app.entries) {
+        const row = button(item.title, () => read(app, item))
+        row.append(element('small', item.summary))
+        screen.append(row)
+      }
+    }
+    function home() {
+      screen.className = 'handset'
+      screen.replaceChildren(element('time', page.time), element('b', page.date),
+        element('p', page.signal ? page.weather : '无法更新天气'))
+      if (page.signal && page.notification) {
+        const notice = element('p', page.notification)
+        notice.className = 'notification'
+        screen.append(notice)
+      }
+      const icons = element('div', '')
+      icons.className = 'app-grid'
+      for (const app of page.apps) {
+        const icon = element('i', '')
+        icon.className = 'app-' + app.icon
+        icon.style.backgroundColor = app.color
+        const b = button(app.title, () => list(app))
+        b.prepend(icon)
+        icons.append(b)
+      }
+      screen.append(icons)
+      screen.scrollTop = 0
+      icons.firstElementChild.focus({ preventScroll: true })
+    }
+    home()
+  },
   off(root) {
     root.style.background = '#030305'
     root.setAttribute('aria-label', '屏幕熄灭')
@@ -251,7 +325,7 @@ export function showActivity(campaign, urls) {
   const cue = campaign.currentCue()
   let timer,
     finished = false
-  let lastTick
+  let lastTick, played
   function updateClock() {
     if (lastTick == null) return
     const now = performance.now()
@@ -284,8 +358,63 @@ export function showActivity(campaign, urls) {
       }
       return
     }
+    if (pocket.classList.contains('order') && e.code === 'Backspace') {
+      e.preventDefault()
+      answer('undo')
+      return
+    }
     const index = '1234'.indexOf(e.key)
-    if (index >= 0) display.querySelectorAll('button')[index]?.click()
+    if (index >= 0) display.querySelectorAll('.options button')[index]?.click()
+  }
+  function order(m) {
+    function strip(title, values, length) {
+      const row = element('div', '')
+      row.className = 'order-row'
+      row.append(element('b', title))
+      const slots = []
+      for (let i = 0; i < length; i++) {
+        const slot = element('span', m.tokens[values[i]] ?? '·')
+        slot.classList.toggle('written', values[i] != null)
+        row.append(slot)
+        slots.push(slot)
+      }
+      display.append(row)
+      return slots
+    }
+    const controls = element('div', '')
+    controls.className = 'order-edit'
+    if (m.sample) {
+      const slots = strip(m.sampleLabel ?? '示例', m.sample, m.sample.length)
+      const replay = element('button', '重听')
+      replay.onclick = () => {
+        clearInterval(timer)
+        let index = 0
+        const beat = () => {
+          slots.forEach((slot, i) => slot.classList.toggle('playing', i === index))
+          if (index === m.sample.length) return clearInterval(timer)
+          const sound = m.sounds?.[m.sample[index++]]
+          if (sound) play(sound)
+        }
+        timer = setInterval(beat, 520)
+        beat()
+      }
+      controls.append(replay)
+      if (!played) replay.click()
+      played = true
+    }
+    strip(m.answerLabel ?? '先后', m.picked, m.totalSlots)
+    const undo = element('button', '撤回')
+    undo.onclick = () => answer('undo')
+    const clear = element('button', '重来')
+    clear.onclick = () => answer('clear')
+    undo.disabled = clear.disabled = !m.picked.length
+    controls.append(undo, clear)
+    display.append(controls)
+    if (m.incorrect) {
+      const error = element('strong', '顺序不对。可撤回修改，或直接开始下一次。')
+      error.setAttribute('role', 'status')
+      display.append(error)
+    }
   }
   function render() {
     clearInterval(timer)
@@ -296,7 +425,7 @@ export function showActivity(campaign, urls) {
     const top = element('header', m.title)
     display.replaceChildren(top)
     if (m.subtitle) display.append(element('small', m.subtitle))
-    if (m.kind === 'decision' && m.image) {
+    if ((m.kind === 'decision' || m.kind === 'order') && m.image) {
       const image = new Image()
       image.src = urls[m.image]
       image.alt = m.alt ?? ''
@@ -311,6 +440,8 @@ export function showActivity(campaign, urls) {
       display.append(strip)
     }
     if (m.body) display.append(element('h2', m.body))
+    if (m.trace) display.append(tracingSheet(m.trace, urls))
+    if (m.kind === 'order') order(m)
     if (m.kind === 'search') {
       const field = element('div', '')
       field.className = 'scene-search'
@@ -381,22 +512,41 @@ export function showActivity(campaign, urls) {
       for (const [i, text] of m.options.entries()) {
         const button = element('button', '')
         button.append(element('kbd', String(i + 1)), element('span', text))
-        button.onclick = () => answer(i)
+        button.disabled = !!m.unique && !m.incorrect && m.picked.includes(i)
+        button.onclick = () => {
+          if (m.sounds?.[i]) play(m.sounds[i])
+          answer(i)
+        }
         choices.append(button)
       }
       display.append(choices)
-      choices.firstElementChild.focus({ preventScroll: true })
+      choices.querySelector('button:enabled')?.focus({ preventScroll: true })
     }
     if (m.hint) display.append(element('small', m.hint))
+    if (m.reference) {
+      const note = element('details', '')
+      note.open = !!m.reference.open
+      note.append(element('summary', m.reference.title), element('p', m.reference.text))
+      display.append(note)
+    }
     if (m.kind === 'entry') {
       const form = element('form', '')
       const group = element('div', '')
       group.className = 'digits'
-      const button = element('button', '落笔')
+      const button = element('button', m.action ?? '落笔')
       const fields = Array.from({ length: m.digits }, () => document.createElement('input'))
       const code = () => fields.map((f) => f.value).join('')
+      const draw = m.dial?.time && fields.length === 4
+        ? clockDraft(display, m.dial, (i, value) => {
+            const digits = String(value).padStart(2, '0')
+            fields[i].value = digits[0]
+            fields[i + 1].value = digits[1]
+            update()
+          })
+        : null
       const update = () => {
         button.disabled = code().length !== fields.length
+        draw?.(fields.map((f) => f.value))
       }
       const focus = (i) => {
         fields[i].focus()

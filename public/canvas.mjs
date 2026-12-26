@@ -440,18 +440,16 @@ export function renderer(canvas, atlas, sky, map) {
           break
         case 'badge':
           if (c.action) {
-            // Keep distant objectives reachable even when the camera follows the player.
-            const x = ox + c.x * scale,
-              y = oy + c.y * scale
-            const margin = w <= 550 ? 125 : 85
-            const left = Math.max(85, Math.min(w - margin, x)),
-              top = Math.max(132, Math.min(h - 116, y))
+            const px = ox + hero.x * scale, py = oy + hero.y * scale
             targets.push({
               ...c,
-              left,
-              top,
-              direction:
-                y > h - 116 ? '↓' : y < 132 ? '↑' : x < 85 ? '←' : x > w - margin ? '→' : '',
+              left: ox + c.x * scale,
+              top: oy + c.y * scale,
+              aimY: oy + (c.aimY ?? c.y) * scale,
+              player: {
+                left: px - 21 * scale, right: px + 21 * scale,
+                top: py - 103 * scale, bottom: py + 5 * scale,
+              },
             })
           } else badge(c)
           break

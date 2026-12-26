@@ -739,16 +739,13 @@ button:disabled {
 }
 .target {
   position: fixed;
-  width: 32px;
-  height: 32px;
+  width: max-content;
   translate: -50% -50%;
   display: grid;
   place-items: center;
   color: #fff2ce;
 }
 .target span {
-  position: absolute;
-  bottom: 100%;
   padding: 4px 9px 5px 5px;
   display: flex;
   gap: 7px;
@@ -763,6 +760,12 @@ button:disabled {
     0 0 0 2px #10142c,
     0 3px 8px #090e2470;
 }
+.target span[data-arrow]:not([data-arrow=""])::after {
+  content: attr(data-arrow);
+  font: bold 17px/1 Arial, sans-serif;
+  width: 11px;
+  color: var(--honey);
+}
 .target kbd {
   font-size: 13px;
   padding: 3px 5px;
@@ -773,7 +776,8 @@ button:disabled {
 .target i {
   display: grid;
   place-items: center;
-  position: relative;
+  position: absolute;
+  translate: -50% -50%;
   width: 29px;
   height: 29px;
   color: #34253b;
@@ -804,9 +808,10 @@ button:disabled {
 }
 @media (max-width: 740px), (max-height: 540px) {
   #history {
-    min-width: 150px;
-    max-height: 16dvh;
+    min-width: 0;
+    max-height: min(16dvh, 62px);
     margin-top: 0;
+    overscroll-behavior: contain;
   }
   #tasks button {
     padding: 6px 9px;
@@ -816,6 +821,9 @@ button:disabled {
   .target span {
     font-size: 12px;
   }
+}
+@media (max-height: 450px) {
+  #history { display: none }
 }
 @media (max-width: 550px) {
   #hud .square {
@@ -1166,6 +1174,126 @@ button:disabled {
   right: 9px;
   top: 6px;
 }
+#pocket.smart {
+  width: min(330px, 90vw);
+  height: min(648px, 92dvh);
+  overflow: hidden;
+}
+.smart #display {
+  display: block;
+  place-items: stretch;
+  color: #fff;
+  text-shadow: none;
+  background:
+    radial-gradient(circle at 68% 48%, #fff2af 0 9%, transparent 9.3%),
+    linear-gradient(#245984, #66abb6 38%, #ffbf85 64%, #f59882);
+}
+.smart #display:before, .smart #display:after { z-index: 1 }
+.smart .network {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: 38px;
+  padding: 11px 53px 10px 18px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #183c60;
+}
+.smart #put-away { color: white; top: 3px }
+.smart .handset {
+  width: 100%;
+  height: calc(100% - 38px);
+  text-align: center;
+  overflow: auto;
+  padding: 7% 14px 28px;
+  background:
+    radial-gradient(ellipse 115% 54% at 100% 102%, #193455 99%, transparent 100%),
+    radial-gradient(ellipse 95% 57% at 4% 106%, #235770 99%, transparent 100%),
+    radial-gradient(ellipse 105% 42% at 78% 84%, #398790 99%, transparent 100%);
+}
+.smart .handset:not(.app-page) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.smart time {
+  color: white;
+  font: 300 clamp(40px, 8dvh, 64px)/1.25 'Segoe UI', sans-serif;
+  letter-spacing: -2px;
+  text-shadow: none;
+}
+.smart .handset b { font-size: 14px; letter-spacing: 1px }
+.smart .handset p { margin: 8px 0 16px; font-size: 14px; color: inherit }
+.smart .handset .notification {
+  padding: 10px 14px;
+  width: 100%;
+  border-radius: 14px;
+  color: #193455;
+  background: #f0f5fbeb;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.smart .app-grid {
+  padding: 15px 4px;
+  margin-top: auto;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #e3f8ff22;
+  border-radius: 20px;
+}
+.app-grid button {
+  font-size: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  border-radius: 10px;
+}
+.app-grid button:focus:not(:focus-visible) { outline: 0 }
+.app-grid i {
+  width: min(48px, 14vw);
+  aspect-ratio: 1;
+  border-radius: 30%;
+  position: relative;
+  box-shadow: inset 0 1px 1px #ffffff70, 0 3px 5px #07154248;
+}
+.app-grid i:before, .app-grid i:after { content: ''; position: absolute; background: white }
+.app-person:before { inset: 20% 35% 50%; border-radius: 50% }
+.app-person:after { inset: 54% 23% 20%; border-radius: 14px 14px 3px 3px }
+.app-news:before, .app-date:before { inset: 24% 20%; border-radius: 3px }
+.app-grid .app-news:after { inset: 33% 29% 58%; background: #d76242; box-shadow: 0 7px #d76242, 0 13px #d76242 }
+.app-grid .app-date:after { inset: 37% 20% 55%; background: #9861aa; box-shadow: 0 8px #9861aa }
+.app-chat:before { inset: 25% 19%; border-radius: 50% }
+.app-chat:after { inset: 60% 61% 22% 26%; transform: skewY(-40deg) }
+.smart .app-page {
+  text-align: left;
+  color: #193455;
+  background: #f0f5fb;
+  padding: 14px 16px 36px;
+}
+.app-page h2 { margin: 18px 0; font-size: 21px }
+.app-page button {
+  font-size: 15px;
+  color: #166887;
+  font-weight: bold;
+  text-align: left;
+  padding: 8px;
+}
+.app-page button:not(:first-child) {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 14px 12px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px #142e5012;
+}
+.app-page small { display: block; margin-top: 6px; color: #5d6f82; font: 13px/1.6 sans-serif; letter-spacing: 0 }
+.app-page p, .activity details p { color: inherit; white-space: pre-line; line-height: 1.8 }
+.app-page button:focus-visible { outline-color: #166887 }
+.activity details { font-size: 14px; margin: 16px 0; color: #24585d }
+.activity summary { cursor: pointer; font-weight: bold }
+.activity details p { margin: 6px 0; padding: 10px; background: #fffc }
 @media (max-width: 550px) {
   #pocket.bag {
     padding: 19px;
@@ -1316,7 +1444,6 @@ button:disabled {
 .target.optional span {
   color: #c8fbf3;
   border-color: #74b4b7;
-  bottom: 30%;
 }
 .target.optional kbd {
   background: #9addd5;
@@ -1580,6 +1707,30 @@ button:disabled {
 #pocket.activity.entry {
   background: linear-gradient(115deg, #f8e7bb, #f6eacb 70%, #ecd29c);
 }
+.clock-draft {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 12px 0;
+  text-align: center;
+  color: #394859;
+}
+.clock-draft figure {
+  margin: 0;
+  font: bold 14px SimSun, serif;
+}
+.clock-draft figure + figure { border-left: 1px dashed #765638ae }
+.clock-draft canvas { width: min(88%, 21dvh, 160px); aspect-ratio: 1 }
+.clock-draft figure + figure canvas { cursor: crosshair; touch-action: none }
+.clock-draft small { grid-column: 1 / 3; margin: 8px auto 0 }
+@media (max-height: 540px) and (min-width: 650px) {
+  #pocket.activity.entry:has(.clock-draft) {
+    width: min(820px, 97vw);
+    padding: 18px 24px;
+  }
+  .activity.entry:has(.clock-draft) h2 { font-size: 16px; margin: 10px 0 }
+  .clock-draft { float: left; width: 41%; margin: 0 4% 0 0 }
+  .clock-draft canvas { width: min(88%, 32dvh) }
+}
 .activity form {
   display: flex;
   gap: 12px;
@@ -1698,15 +1849,72 @@ button:disabled {
   margin: 8px 0 12px;
   font: 16px/1.5 'Microsoft YaHei', sans-serif;
 }
-.activity.decision.required header { color: var(--red) }
-.activity.decision.required small { color: #635748 }
-.activity.decision #display > img {
+.activity:is(.decision, .entry, .order).required header { color: var(--red) }
+.activity:is(.decision, .entry, .order).required small { color: #635748 }
+.activity:is(.decision, .order) #display > img {
   display: block;
   margin: 14px auto;
   max-width: 100%;
   max-height: 28dvh;
   border: 1px solid #b8a881;
   border-radius: 3px;
+}
+.activity.order h2 { font-size: clamp(15px, 2.2vw, 18px); margin: 10px 0 14px }
+.order-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.order-row b { margin-right: 5px }
+.order-row span {
+  flex: 1;
+  text-align: center;
+  font-weight: bold;
+  line-height: 36px;
+  color: #a19378;
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+}
+.order-row .written { border-style: solid; color: #24585d; background: #e1ede5 }
+.order-row .playing { color: #fff8e8; background: var(--red) }
+.order-edit { display: flex; justify-content: flex-end; gap: 8px }
+.activity #display .order-edit button {
+  color: #465560;
+  font-size: 14px;
+  padding: 6px 12px;
+  border: 1px solid #a19378;
+  background: #fffc;
+}
+.activity.order button:disabled { opacity: .48 }
+.activity.order strong { display: block; color: var(--red); font-size: 14px; margin-top: 8px }
+.activity:is(.order, .overlay) .options { grid-template-columns: 1fr 1fr; margin: 10px 0 }
+.activity:is(.order, .overlay) #display .options button {
+  padding: 8px;
+  font-size: clamp(14px, 2.2vw, 16px);
+  gap: 8px;
+}
+.activity.overlay.required header { color: var(--red) }
+.activity.overlay.required small { color: #635748 }
+.activity.overlay figure { margin: 0; position: relative }
+.activity.overlay svg { display: block; width: 100%; background: #111b34; border-radius: 4px }
+.activity.overlay figcaption {
+  position: absolute;
+  bottom: 5px;
+  right: 6px;
+  padding: 4px 7px;
+  border-radius: 3px;
+  color: #aef4ed;
+  background: #071426de;
+  font-size: 13px;
+}
+@media (max-height: 600px) and (min-width: 650px) {
+  #pocket.activity:is(.order, .overlay) { width: min(850px, 97vw); padding: 16px 26px }
+  .activity.overlay figure { float: left; width: 44%; margin: 0 3% 0 0 }
+  .activity.order #display > img { float: left; width: 31%; margin: 0 3% 12px 0; max-height: none }
+  .activity.order #display h2 { font-size: 15px; margin: 8px 0 }
+  .activity.order .order-row span { line-height: 28px }
 }
 .search header { display: flex; align-items: center; gap: 14px }
 .search header span { font: 16px monospace; margin-left: auto }
